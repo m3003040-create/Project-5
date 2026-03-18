@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BURCOOK | Elite AI Food Scanner</title>
+    <style>
+        /* =========================================
+           CSS3 / ПЕРЕМЕННЫЕ И БАЗОВЫЙ СТИЛЬ
+           ========================================= */
+        :root {
+            --bg-color: #000000;
+            --glass-bg: rgba(30, 30, 30, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #ffffff;
+            --text-muted: #98989d;
+            --accent-color: #0a84ff;
+            --accent-hover: #007aff;
+            --danger-color: #ff453a;
+            --success-color: #32d74b;
+            --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at 50% 0%, #1a1a24 0%, #000000 70%);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* =========================================
+           GLASSMORPHISM И UI КОМПОНЕНТЫ
+           ========================================= */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 24px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        .screen.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        h1 {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #fff, #888);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 14px;
+            margin-bottom: 24px;
+            text-align: center;
+        }
+
+        /* Кнопки */
+        button {
+            background: var(--accent-color);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            padding: 14px 20px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            margin-bottom: 12px;
+            transition: background 0.3s, transform 0.1s;
+        }
+
+        button:hover { background: var(--accent-hover); }
+        button:active { transform: scale(0.98); }
+        button.secondary {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--glass-border);
+        }
+        button.secondary:hover { background: rgba(255, 255, 255, 0.15); }
+
+        /* Поля ввода */
+        input[type="number"] {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+            border-radius: 12px;
+            padding: 12px;
+            font-size: 16px;
+            width: 100%;
+            margin-bottom: 12px;
+            text-align: center;
+            outline: none;
+        }
+        
+        input[type="number"]:focus { border-color: var(--accent-color); }
+
+        /* =========================================
+           СПЕЦИФИЧНЫЕ ЭКРАНЫ
+           ========================================= */
+        /* Экран загрузки */
+        .progress-container {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 20px;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--text-main);
+            border-radius: 2px;
+            transition: width linear;
+        }
+
+        /* Экран камеры/загрузки */
+        #video-container {
+            width: 100%;
+            border-radius: 16px;
+            overflow: hidden;
+            margin-bottom: 16px;
+            background: #000;
+            aspect-ratio: 4/3;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 1px solid var(--glass-border);
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .file-upload-wrapper {
+            position: relative;
+            width: 100%;
+        }
+
+        input[type="file"] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* Экран сканирования */
+        .scanner-ring {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            border-top-color: var(--accent-color);
+            border-bottom-color: var(--accent-color);
+            animation: spin 1.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) infinite;
+            margin-bottom: 24px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .scan-log {
+            font-size: 12px;
+            color: var(--success-color);
+            font-family: monospace;
+            text-align: left;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            border-radius: 8px;
+            height: 80px;
+            overflow: hidden;
+        }
+
+        /* Экран результатов */
+        .result-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 16px;
+            width: 100%;
+            margin-bottom: 16px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 15px;
+        }
+
+        .stat-total {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--accent-color);
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--glass-border);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="screen-boot" class="screen active">
+        <h1>BURCOOK</h1>
+        <p class="subtitle">Инициализация нейросети...</p>
+        <div class="progress-container">
+            <div id="boot-progress" class="progress-bar"></div>
+        </div>
+    </div>
+
+    <div id="screen-main" class="screen glass-panel">
+        <h1>BURCOOK</h1>
+        <p class="subtitle">Умный анализ калорийности</p>
+        
+        <div id="video-container">
+            <video id="camera-stream" autoplay playsinline></video>
+        </div>
+
+        <button id="btn-capture">Сканировать блюдо</button>
+        
+        <div class="file-upload-wrapper">
+            <button class="secondary">Загрузить из галереи</button>
+            <input type="file" id="file-input" accept="image/*">
+        </div>
+    </div>
+
+    <div id="screen-scan" class="screen glass-panel">
+        <div class="scanner-ring"></div>
+        <h1>Анализ</h1>
+        <p class="subtitle">Обработка 1000+ факторов...</p>
+        <div id="scan-log" class="scan-log">
+            > Оценка объема порции...<br>
+            > Анализ теней и глубины...<br>
+        </div>
+    </div>
+
+    <div id="screen-result" class="screen glass-panel">
+        <h1 id="dish-name">Распознавание...</h1>
+        <p class="subtitle" id="dish-status">Анализ завершен успешно</p>
+
+        <div id="result-data" class="result-card">
+            <div class="stat-row">
+                <span>Базовая калорийность:</span>
+                <span id="base-cal">0 ккал</span>
+            </div>
+            <div class="stat-row">
+                <span>Соусы/Текстура:</span>
+                <span id="sauce-cal">0 ккал</span>
+            </div>
+            <div class="stat-row stat-total">
+                <span>Итого (на <span id="current-weight-display">100</span>г):</span>
+                <span id="total-cal">0 ккал</span>
+            </div>
+        </div>
+
+        <div id="weight-controls" style="width: 100%;">
+            <input type="number" id="manual-weight" placeholder="Введите вес в граммах (г)">
+            <button id="btn-recalc">Пересчитать</button>
+            <button id="btn-visual-weight" class="secondary">Не могу измерить (Визуальная оценка)</button>
+        </div>
+
+        <button id="btn-restart" class="secondary" style="margin-top: 12px;">Сканировать новое блюдо</button>
+    </div>
+
+    <canvas id="capture-canvas" style="display: none;"></canvas>
+
+    <script>
+        /**
+         * =========================================
+         * JAVASCRIPT / ЛОГИКА ПРИЛОЖЕНИЯ
+         * =========================================
+         */
+        const App = {
+            // Элементы DOM
+            screens: {
+                boot: document.getElementById('screen-boot'),
+                main: document.getElementById('screen-main'),
+                scan: document.getElementById('screen-scan'),
+                result: document.getElementById('screen-result')
+            },
+            video: document.getElementById('camera-stream'),
+            canvas: document.getElementById('capture-canvas'),
+            stream: null,
+            
+            // Данные ИИ (Моковые для фронтенда)
+            currentAnalysis: {
+                isFood: true,
+                baseCalPer100g: 0,
+                sauceCalPer100g: 0,
+                estimatedWeight: 250, // г (Визуальная оценка)
+                currentMultiplier: 1
+            },
+
+            // База симуляции
+            mockDishes: [
+                { name: "Стейк Рибай с овощами", base: 250, sauce: 80 },
+                { name: "Паста Карбонара", base: 320, sauce: 110 },
+                { name: "Цезарь с курицей", base: 150, sauce: 120 },
+                { name: "Сырники со сметаной", base: 220, sauce: 90 },
+                { name: "Поке с лососем", base: 180, sauce: 45 }
+            ],
+
+            /**
+             * Инициализация приложения
+             */
+            init() {
+                this.bindEvents();
+                this.startBootSequence();
+            },
+
+            /**
+             * Привязка событий
+             */
+            bindEvents() {
+                document.getElementById('btn-capture').addEventListener('click', () => this.captureFromCamera());
+                document.getElementById('file-input').addEventListener('change', (e) => this.handleFileUpload(e));
+                document.getElementById('btn-restart').addEventListener('click', () => this.switchScreen('main'));
+                
+                document.getElementById('btn-recalc').addEventListener('click', () => {
+                    const weight = parseFloat(document.getElementById('manual-weight').value);
+                    if (weight && weight > 0) this.recalculateCalories(weight);
+                });
+
+                document.getElementById('btn-visual-weight').addEventListener('click', () => {
+                    document.getElementById('manual-weight').value = '';
+                    this.recalculateCalories(this.currentAnalysis.estimatedWeight);
+                });
+            },
+
+            /**
+             * Переключение экранов
+             */
+            switchScreen(screenName) {
+                Object.values(this.screens).forEach(s => {
+                    s.classList.remove('active');
+                    setTimeout(() => s.style.display = 'none', 500);
+                });
+                
+                setTimeout(() => {
+                    this.screens[screenName].style.display = 'flex';
+                    // Небольшая задержка для применения display: flex перед opacity
+                    requestAnimationFrame(() => this.screens[screenName].classList.add('active'));
+                }, 500);
+
+                if (screenName === 'main' && !this.stream) {
+                    this.startWebRTC();
+                }
+            },
+
+            /**
+             * Загрузочный экран (Глубокое сканирование 20 - 180 секунд)
+             */
+            startBootSequence() {
+                // Генерация рандомного времени от 20 000 до 180 000 мс
+                const minTime = 20000;
+                const maxTime = 180000;
+                const bootDuration = Math.floor(Math.random() * (maxTime - minTime + 1)) + minTime;
+                
+                const progressBar = document.getElementById('boot-progress');
+                progressBar.style.transitionDuration = `${bootDuration}ms`;
+                
+                // Запуск анимации
+                requestAnimationFrame(() => {
+                    progressBar.style.width = '100%';
+                });
+
+                // По завершении переходим на главный экран
+                setTimeout(() => {
+                    this.switchScreen('main');
+                }, bootDuration);
+            },
+
+            /**
+             * WebRTC - Подключение камеры
+             */
+            async startWebRTC() {
+                try {
+                    const constraints = { video: { facingMode: 'environment' } };
+                    this.stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    this.video.srcObject = this.stream;
+                } catch (err) {
+                    console.warn('Доступ к камере отклонен или отсутствует.', err);
+                    // UI элегантно fallback'ится на кнопку "Загрузить из галереи"
+                }
+            },
+
+            /**
+             * Захват кадра с камеры
+             */
+            captureFromCamera() {
+                if (!this.stream) return alert('Камера не активна. Пожалуйста, загрузите фото.');
+                const context = this.canvas.getContext('2d');
+                this.canvas.width = this.video.videoWidth;
+                this.canvas.height = this.video.videoHeight;
+                context.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
+                this.runVirtualAI();
+            },
+
+            /**
+             * Обработка загруженного файла
+             */
+            handleFileUpload(event) {
+                const file = event.target.files[0];
+                if (file) {
+                    this.runVirtualAI();
+                }
+            },
+
+            /**
+             * Симуляция работы ИИ (Анализ факторов: тени, текстура, тарелка)
+             */
+            runVirtualAI() {
+                this.switchScreen('scan');
+                const logElement = document.getElementById('scan-log');
+                
+                const logs = [
+                    "> Определение масштаба приборов...",
+                    "> Вычисление плотности текстуры...",
+                    "> Идентификация скрытых жиров...",
+                    "> Анализ соусов (рефлексия света)...",
+                    "> Сборка 1024 параметров..."
+                ];
+
+                let step = 0;
+                logElement.innerHTML = '';
+                
+                const logInterval = setInterval(() => {
+                    if (step < logs.length) {
+                        logElement.innerHTML += logs[step] + '<br>';
+                        step++;
+                    } else {
+                        clearInterval(logInterval);
+                        this.generateResult();
+                    }
+                }, 800); // Имитация обработки
+            },
+
+            /**
+             * Генерация и вывод результатов
+             */
+            generateResult() {
+                // Симуляция: 15% шанс, что это не еда
+                const isFood = Math.random() > 0.15;
+
+                if (!isFood) {
+                    document.getElementById('dish-name').innerText = "Не распознано";
+                    document.getElementById('dish-name').style.color = "var(--danger-color)";
+                    document.getElementById('dish-status').innerText = "Извините, мы не обнаружили еду на изображении. Убедитесь, что блюдо хорошо освещено.";
+                    document.getElementById('result-data').style.display = 'none';
+                    document.getElementById('weight-controls').style.display = 'none';
+                } else {
+                    // Выбор случайного блюда для симуляции
+                    const dish = this.mockDishes[Math.floor(Math.random() * this.mockDishes.length)];
+                    
+                    this.currentAnalysis.baseCalPer100g = dish.base;
+                    this.currentAnalysis.sauceCalPer100g = dish.sauce;
+                    this.currentAnalysis.estimatedWeight = Math.floor(Math.random() * 200) + 150; // 150-350г
+
+                    document.getElementById('dish-name').innerText = dish.name;
+                    document.getElementById('dish-name').style.color = "var(--text-main)";
+                    document.getElementById('dish-status').innerText = "Распознано успешно по 1024 факторам";
+                    document.getElementById('result-data').style.display = 'block';
+                    document.getElementById('weight-controls').style.display = 'block';
+
+                    // Первичный расчет на основе визуальной оценки веса
+                    this.recalculateCalories(this.currentAnalysis.estimatedWeight);
+                }
+
+                this.switchScreen('result');
+            },
+
+            /**
+             * Пересчет калорий в зависимости от веса
+             * @param {number} weight - Вес блюда в граммах
+             */
+            recalculateCalories(weight) {
+                const multiplier = weight / 100;
+                const baseTotal = Math.round(this.currentAnalysis.baseCalPer100g * multiplier);
+                const sauceTotal = Math.round(this.currentAnalysis.sauceCalPer100g * multiplier);
+                const finalTotal = baseTotal + sauceTotal;
+
+                document.getElementById('current-weight-display').innerText = weight;
+                document.getElementById('base-cal').innerText = `${baseTotal} ккал`;
+                document.getElementById('sauce-cal').innerText = `${sauceTotal} ккал`;
+                document.getElementById('total-cal').innerText = `${finalTotal} ккал`;
+            }
+        };
+
+        // Запуск при загрузке DOM
+        document.addEventListener('DOMContentLoaded', () => App.init());
+    </script>
+</body>
+</html>
